@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SRT Modifier · 字幕修整工具</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --text: #111111;
+    --muted: #888888;
+    --faint: #cfcfcf;
+    --border: #ececec;
+    --accent: #111111;
+    --hover: #f7f7f7;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue',
+                 'PingFang TC', 'PingFang HK', 'Microsoft JhengHei', sans-serif;
+    font-size: 15px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 88px 24px 120px; }
+
+  header { margin-bottom: 48px; }
+  h1 {
+    font-size: 28px; font-weight: 500;
+    margin: 0 0 6px; letter-spacing: -0.01em;
+  }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  .drop {
+    display: block;
+    border: 1px dashed var(--faint);
+    padding: 56px 24px;
+    text-align: center;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+    user-select: none;
+  }
+  .drop:hover, .drop.over { border-color: var(--text); background: var(--hover); }
+  .drop .icon {
+    width: 28px; height: 28px; margin: 0 auto 14px;
+    border: 1px solid currentColor; border-radius: 50%;
+    color: var(--muted); display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  .drop p { margin: 0; color: var(--muted); font-size: 14px; }
+  .drop input { display: none; }
+
+  details { margin-top: 28px; }
+  summary {
+    color: var(--muted); cursor: pointer;
+    font-size: 13px; user-select: none;
+    list-style: none; outline: none;
+    padding: 4px 0;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: '+'; display: inline-block; width: 14px;
+    color: var(--muted);
+  }
+  details[open] summary::before { content: '−'; }
+  .opts {
+    padding: 16px 0 4px;
+    display: grid; gap: 14px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .opts label { display: block; }
+  .opts label span {
+    display: block; font-size: 12px; color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .opts input, .opts select {
+    width: 100%; padding: 9px 12px; font-size: 14px;
+    border: 1px solid var(--border); border-radius: 6px;
+    background: white; color: var(--text);
+    font-family: inherit; -webkit-appearance: none; appearance: none;
+  }
+  .opts input:focus, .opts select:focus {
+    outline: none; border-color: var(--text);
+  }
+
+  .result {
+    margin-top: 56px;
+    opacity: 0; transform: translateY(6px);
+    transition: opacity .25s ease, transform .25s ease;
+    pointer-events: none;
+  }
+  .result.show { opacity: 1; transform: none; pointer-events: auto; }
+
+  .stats {
+    display: flex; align-items: baseline;
+    gap: 12px; margin-bottom: 28px;
+    padding-bottom: 20px; border-bottom: 1px solid var(--border);
+  }
+  .stats .filename { font-weight: 500; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats .count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+
+  .preview-title {
+    font-size: 12px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin: 0 0 16px;
+  }
+  .preview-more {
+    margin: 20px 0 0;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+  .preview-more::before,
+  .preview-more::after {
+    content: ''; display: inline-block;
+    width: 24px; height: 1px;
+    background: var(--border);
+    vertical-align: middle;
+    margin: 0 12px;
+  }
+  .entry {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .entry:last-child { border-bottom: 0; }
+  .entry .time {
+    font-size: 11px; color: var(--muted);
+    font-family: 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    margin-bottom: 8px; letter-spacing: 0.02em;
+  }
+  .entry .orig {
+    color: var(--muted); font-size: 13px;
+    text-decoration: line-through; text-decoration-color: var(--faint);
+    margin-bottom: 6px;
+  }
+  .entry .new-line {
+    font-size: 15px; line-height: 1.55;
+    padding-left: 14px; position: relative;
+  }
+  .entry .new-line + .new-line { margin-top: 4px; }
+  .entry .new-line::before {
+    content: ''; position: absolute; left: 0; top: 0.7em;
+    width: 6px; height: 1px; background: var(--text);
+  }
+
+  .actions {
+    margin-top: 36px;
+    display: flex; gap: 12px; align-items: center;
+  }
+  button.primary {
+    background: var(--accent); color: white;
+    border: 0; padding: 11px 28px; border-radius: 6px;
+    font-size: 14px; font-family: inherit; font-weight: 500;
+    cursor: pointer; transition: opacity .15s ease;
+  }
+  button.primary:hover { opacity: 0.82; }
+  button.ghost {
+    background: transparent; color: var(--muted);
+    border: 0; padding: 11px 8px;
+    font-size: 13px; font-family: inherit;
+    cursor: pointer;
+  }
+  button.ghost:hover { color: var(--text); }
+
+  .error {
+    margin-top: 16px; padding: 12px 14px;
+    border: 1px solid #f0c0c0; background: #fff7f7;
+    color: #a23030; border-radius: 6px; font-size: 13px;
+  }
+
+  footer {
+    margin-top: 96px;
+    color: var(--muted); font-size: 12px;
+    text-align: center;
+  }
+
+  @media (max-width: 480px) {
+    .wrap { padding: 56px 20px 80px; }
+    h1 { font-size: 24px; }
+    .opts { grid-template-columns: 1fr; }
+    .drop { padding: 44px 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>SRT Modifier</h1>
+    <p>簡 → 繁 · 移除句尾標點 · TV 風格分句</p>
+  </header>
+
+  <label class="drop" id="drop">
+    <div class="icon">↓</div>
+    <p>拖放 .srt 檔案到此處 · 或點擊選擇</p>
+    <input type="file" id="file" accept=".srt,text/plain">
+  </label>
+
+  <details>
+    <summary>進階選項</summary>
+    <div class="opts">
+      <label>
+        <span>繁體變體</span>
+        <select id="variant">
+          <option value="hk">香港繁體（裏面）</option>
+          <option value="tw">臺灣繁體（裡面）</option>
+          <option value="t">基本繁體</option>
+        </select>
+      </label>
+      <label>
+        <span>每行目標字數</span>
+        <input id="targetLen" type="number" min="6" max="40" value="14">
+      </label>
+      <label>
+        <span>每行上限字數</span>
+        <input id="maxLen" type="number" min="8" max="50" value="20">
+      </label>
+      <label>
+        <span>最短停留 (ms)</span>
+        <input id="minDur" type="number" min="0" max="3000" step="50" value="700">
+      </label>
+    </div>
+  </details>
+
+  <div class="result" id="result">
+    <div class="stats">
+      <span class="filename" id="filename"></span>
+      <span class="count" id="count"></span>
+    </div>
+    <p class="preview-title">預覽 · 首 5 條樣本</p>
+    <div id="entries"></div>
+    <p class="preview-more" id="previewMore"></p>
+    <div class="actions">
+      <button class="primary" id="download">下載修改版</button>
+      <button class="ghost" id="reset">換一個檔案</button>
+    </div>
+  </div>
+
+  <div class="error" id="error" style="display:none"></div>
+
+  <footer>所有處理喺你嘅瀏覽器本機進行，唔會上傳。</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js"></script>
+<script>
+(() => {
+  // ---------- Constants ----------
+  let TARGET_LEN = 14;
+  let MAX_LEN = 20;
+  let MIN_DURATION_MS = 700;
+
+  const EDGE_PUNCT = '。！？，、；：,.!?;:… 　';
+  const BREAK_STRONG = '。！？!?';
+  const BREAK_MEDIUM = '，、；：,;:';
+  const BREAK_WEAK = ' ';
+  const BRACKETS = { '(':')','（':'）','[':']','【':'】','「':'」','『':'』' };
+  const CLOSES = {}; for (const [k,v] of Object.entries(BRACKETS)) CLOSES[v] = k;
+  const LATIN_RE = /[A-Za-z0-9]+(?:[ \-_·][A-Za-z0-9]+)*/g;
+
+  // ---------- SRT parsing & time ----------
+  function parseSRT(text) {
+    text = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').trim();
+    const blocks = text.split(/\n\s*\n/);
+    const out = [];
+    for (const b of blocks) {
+      const lines = b.split('\n');
+      if (lines.length < 2) continue;
+      const m = lines[1].trim().match(/(\d{2}:\d{2}:\d{2},\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2},\d{3})/);
+      if (!m) continue;
+      out.push({ start: m[1], end: m[2], body: lines.slice(2).join('\n').trim() });
+    }
+    return out;
+  }
+  function toMs(t) {
+    const [hms, ms] = t.split(',');
+    const [h,m,s] = hms.split(':').map(Number);
+    return ((h*60+m)*60+s)*1000 + Number(ms);
+  }
+  function toTime(ms) {
+    ms = Math.max(0, Math.floor(ms));
+    const h = Math.floor(ms/3600000); ms -= h*3600000;
+    const m = Math.floor(ms/60000); ms -= m*60000;
+    const s = Math.floor(ms/1000); ms -= s*1000;
+    const p2 = n => String(n).padStart(2,'0');
+    const p3 = n => String(n).padStart(3,'0');
+    return `${p2(h)}:${p2(m)}:${p2(s)},${p3(ms)}`;
+  }
+
+  // ---------- Splitting ----------
+  function stripEdge(s) {
+    let i = 0, j = s.length;
+    while (i < j && EDGE_PUNCT.includes(s[i])) i++;
+    while (j > i && EDGE_PUNCT.includes(s[j-1])) j--;
+    return s.slice(i, j).trim();
+  }
+  function isAlnum(ch) { return /[A-Za-z0-9]/.test(ch); }
+  function nocutZones(text) {
+    const zones = [];
+    LATIN_RE.lastIndex = 0;
+    let m;
+    while ((m = LATIN_RE.exec(text)) !== null) {
+      if (m[0].length > 1) zones.push([m.index, m.index + m[0].length]);
+    }
+    const stack = [];
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (BRACKETS[ch]) stack.push([ch, i]);
+      else if (CLOSES[ch] && stack.length && stack[stack.length-1][0] === CLOSES[ch]) {
+        const [, oi] = stack.pop();
+        zones.push([oi, i + 1]);
+      }
+    }
+    return zones;
+  }
+  function safeCut(text, i, zones) {
+    if (i <= 0 || i >= text.length) return true;
+    if (isAlnum(text[i-1]) && isAlnum(text[i])) return false;
+    for (const [s,e] of zones) if (s < i && i < e) return false;
+    return true;
+  }
+  function findCut(text, zones) {
+    const n = text.length;
+    if (n <= MAX_LEN) return n;
+    const wEnd = Math.min(n, MAX_LEN + 1);
+    const wStart = Math.max(1, TARGET_LEN - 6);
+    const tryWindow = (cs) => {
+      let best = -1;
+      for (let i = wStart; i < wEnd; i++) {
+        if (cs.includes(text[i-1]) && safeCut(text, i, zones)) {
+          if (best === -1 || Math.abs(i - TARGET_LEN) < Math.abs(best - TARGET_LEN)) best = i;
+        }
+      }
+      return best;
+    };
+    for (const cs of [BREAK_STRONG, BREAK_MEDIUM, BREAK_WEAK]) {
+      const idx = tryWindow(cs);
+      if (idx !== -1) return idx;
+    }
+    const cap = Math.min(n, MAX_LEN + 10);
+    for (let off = 0; off <= n; off++) {
+      for (const c of [TARGET_LEN - off, TARGET_LEN + off]) {
+        if (c >= 1 && c <= cap && safeCut(text, c, zones)) return c;
+      }
+    }
+    return Math.min(TARGET_LEN, n);
+  }
+  function splitText(text) {
+    text = text.replace(/\s+/g, '');
+    if (!text) return [];
+    const chunks = [];
+    let r = text;
+    while (r.length > MAX_LEN) {
+      const z = nocutZones(r);
+      const c = findCut(r, z);
+      chunks.push(r.slice(0, c));
+      r = r.slice(c);
+    }
+    if (r) chunks.push(r);
+    return chunks.map(stripEdge).filter(c => c);
+  }
+
+  // ---------- Timing ----------
+  function redistribute(startMs, endMs, chunks) {
+    const n = chunks.length;
+    const dur = Math.max(0, endMs - startMs);
+    if (!n) return [];
+    if (n === 1) return [[startMs, endMs]];
+    const minTotal = MIN_DURATION_MS * n;
+    if (dur <= minTotal) {
+      const step = dur / n;
+      const sp = [];
+      for (let i = 0; i < n; i++) {
+        const s = startMs + Math.round(step * i);
+        const e = i === n-1 ? endMs : startMs + Math.round(step * (i+1));
+        sp.push([s, e]);
+      }
+      return sp;
+    }
+    const tot = chunks.reduce((s,c) => s + c.length, 0) || 1;
+    let f = chunks.map(c => Math.max(MIN_DURATION_MS, dur * (c.length / tot)));
+    const over = f.reduce((s,v) => s+v, 0) - dur;
+    if (over > 0) {
+      const give = f.map((v,i) => [i, v - MIN_DURATION_MS]).filter(([,g]) => g > 0);
+      const tg = give.reduce((s,[,g]) => s+g, 0) || 1;
+      for (const [i,g] of give) f[i] -= over * (g / tg);
+    }
+    const sp = [];
+    let cur = startMs;
+    for (let i = 0; i < n; i++) {
+      if (i === n-1) sp.push([cur, endMs]);
+      else {
+        let nx = cur + Math.round(f[i]);
+        nx = Math.min(nx, endMs - MIN_DURATION_MS * (n - i - 1));
+        sp.push([cur, nx]);
+        cur = nx;
+      }
+    }
+    return sp;
+  }
+
+  // ---------- Main pipeline ----------
+  function process(srtText, variant) {
+    const converter = OpenCC.Converter({ from: 'cn', to: variant });
+    const entries = parseSRT(srtText);
+    const pairs = [];
+    const out = [];
+    let idx = 1;
+    for (const orig of entries) {
+      const converted = converter(orig.body);
+      const chunks = splitText(converted);
+      if (!chunks.length) continue;
+      const spans = redistribute(toMs(orig.start), toMs(orig.end), chunks);
+      const modified = [];
+      for (let k = 0; k < chunks.length; k++) {
+        const [s, e] = spans[k];
+        const ent = { start: toTime(s), end: toTime(e), body: chunks[k] };
+        modified.push(ent);
+        out.push(`${idx}\n${ent.start} --> ${ent.end}\n${ent.body}\n`);
+        idx++;
+      }
+      pairs.push({ orig, modified });
+    }
+    return { srt: out.join('\n'), pairs, totalOrig: entries.length, totalNew: idx - 1 };
+  }
+
+  // ---------- UI ----------
+  const $ = (id) => document.getElementById(id);
+  const drop = $('drop'), fileInput = $('file');
+  const result = $('result'), filename = $('filename'), count = $('count');
+  const entriesEl = $('entries'), download = $('download'), reset = $('reset');
+  const error = $('error');
+  const variant = $('variant'), targetLen = $('targetLen'), maxLen = $('maxLen'), minDur = $('minDur');
+
+  let lastResult = null;
+  let lastName = '';
+
+  function showError(msg) {
+    error.textContent = msg;
+    error.style.display = 'block';
+  }
+  function clearError() { error.style.display = 'none'; }
+
+  function escapeHTML(s) {
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function renderPreview(pairs) {
+    entriesEl.innerHTML = '';
+    const sample = pairs.slice(0, 5);
+    for (const { orig, modified } of sample) {
+      const div = document.createElement('div');
+      div.className = 'entry';
+      const firstStart = modified[0].start;
+      const lastEnd = modified[modified.length - 1].end;
+      const newLines = modified.map(m => `<div class="new-line">${escapeHTML(m.body)}</div>`).join('');
+      div.innerHTML = `
+        <div class="time">${firstStart} → ${lastEnd}</div>
+        <div class="orig">${escapeHTML(orig.body.replace(/\s+/g,''))}</div>
+        ${newLines}
+      `;
+      entriesEl.appendChild(div);
+    }
+  }
+
+  async function handleFile(f) {
+    clearError();
+    if (!f) return;
+    if (!/\.srt$/i.test(f.name) && f.type !== 'text/plain') {
+      showError('請選擇 .srt 檔案');
+      return;
+    }
+    try {
+      const text = await f.text();
+      TARGET_LEN = Math.max(6, parseInt(targetLen.value) || 14);
+      MAX_LEN = Math.max(TARGET_LEN + 2, parseInt(maxLen.value) || 20);
+      MIN_DURATION_MS = Math.max(0, parseInt(minDur.value) || 700);
+
+      const out = process(text, variant.value);
+      lastResult = out.srt;
+      lastName = f.name.replace(/\.srt$/i, '') + '_modified.srt';
+
+      filename.textContent = f.name;
+      count.textContent = `${out.totalOrig} → ${out.totalNew} 條字幕已處理`;
+      renderPreview(out.pairs);
+      const remaining = Math.max(0, out.pairs.length - 5);
+      const more = document.getElementById('previewMore');
+      more.textContent = remaining > 0 ? `其餘 ${remaining} 條已處理，請下載查看` : '';
+      result.classList.add('show');
+      result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      console.error(e);
+      showError('處理失敗：' + e.message);
+    }
+  }
+
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+  download.addEventListener('click', () => {
+    if (!lastResult) return;
+    const blob = new Blob([lastResult], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = lastName;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  reset.addEventListener('click', () => {
+    lastResult = null;
+    fileInput.value = '';
+    result.classList.remove('show');
+    clearError();
+  });
+
+  // Prevent default drop behavior on the whole page
+  ['dragover', 'drop'].forEach(ev =>
+    window.addEventListener(ev, e => e.preventDefault())
+  );
+})();
+</script>
+</body>
+</html>
